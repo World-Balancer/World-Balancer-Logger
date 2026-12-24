@@ -39,6 +39,7 @@ const {
   lookupAvatar,
   forgetAvatar,
   clearLookupQueue,
+  cancelLookup,
 } = require("./avatarLookup.js");
 
 // Only a safety net: past this many, the longest unseen avatars are removed
@@ -70,6 +71,7 @@ function trimEntries() {
   while (entries.size > MAX_ENTRIES) {
     const oldestId = entries.keys().next().value;
     entries.delete(oldestId);
+    cancelLookup(oldestId); // do not spend a queue slot on it
     emit({ type: "remove", id: oldestId });
   }
 }
@@ -167,7 +169,9 @@ function retryLookup(id) {
 
 /** All seen avatars, most recently seen first. */
 function getSeenAvatars() {
-  return [...entries.values()].sort((a, b) => b.seq - a.seq).map(snapshot);
+  return [...entries.values()]
+    .sort((a, b) => b.seq - a.seq)
+    .map(snapshot);
 }
 
 function clearSeenAvatars() {
