@@ -46,7 +46,9 @@ const MAX_ENTRIES = 100000;
 // A private avatar may be made public later; look again when it is seen after this
 const PRIVATE_RECHECK_MS = 30 * 60 * 1000;
 
-const entries = new Map(); // avatar id -> entry
+// avatar id -> entry, kept in the order last seen: the first one is the oldest.
+// The order does not depend on the system clock, which can move backward.
+const entries = new Map();
 
 function snapshot(entry) {
   return { ...entry };
@@ -64,14 +66,7 @@ function emit(message) {
 
 function trimEntries() {
   while (entries.size > MAX_ENTRIES) {
-    let oldestId = null;
-    let oldestSeen = Infinity;
-    for (const [id, e] of entries) {
-      if (e.lastSeen < oldestSeen) {
-        oldestSeen = e.lastSeen;
-        oldestId = id;
-      }
-    }
+    const oldestId = entries.keys().next().value;
     entries.delete(oldestId);
     emit({ type: "remove", id: oldestId });
   }
@@ -134,6 +129,9 @@ function noteAvatarId(id, now = Date.now()) {
     }
     entry.lastSeen = now;
     entry.count += 1;
+    // Move it to the end of the eviction order
+    entries.delete(id);
+    entries.set(id, entry);
     if (
       entry.lookup === "private" &&
       Date.now() - (entry.checkedAt || 0) >= PRIVATE_RECHECK_MS

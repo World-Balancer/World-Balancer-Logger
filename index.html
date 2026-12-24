@@ -481,6 +481,7 @@ SOFTWARE.
                             <button
                                 type="button"
                                 class="btn btn-primary-grad px-4"
+                                id="saveButton"
                                 onclick="saveConfig()"
                             >
                                 Save settings
@@ -778,6 +779,9 @@ SOFTWARE.
 
                 const saveStatus = document.getElementById("saveStatus");
                 saveStatus.textContent = "";
+                // One save at a time, so an older one cannot report over a newer
+                const saveButton = document.getElementById("saveButton");
+                saveButton.disabled = true;
                 try {
                     await window.api.saveConfig(config);
                     saveStatus.className = "small text-success";
@@ -792,6 +796,8 @@ SOFTWARE.
                     console.error("Failed to save config:", error);
                     saveStatus.className = "small text-danger";
                     saveStatus.textContent = "Could not save settings";
+                } finally {
+                    saveButton.disabled = false;
                 }
             }
 
