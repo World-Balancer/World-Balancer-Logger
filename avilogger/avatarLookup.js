@@ -293,6 +293,15 @@ function clearLookupQueue() {
   inflight.clear();
 }
 
+/** Drops one avatar's lookup if it has not been sent yet. */
+function cancelLookup(id) {
+  const index = queue.findIndex((job) => job.id === id);
+  if (index === -1) return;
+  const [job] = queue.splice(index, 1);
+  inflight.delete(job.id);
+  job.resolve({ status: "error", message: "Cancelled." });
+}
+
 /**
  * Looks up an avatar by ID. Never rejects.
  */
@@ -344,4 +353,5 @@ module.exports = {
   forgetAvatar,
   resetLookupBreaker,
   clearLookupQueue,
+  cancelLookup,
 };

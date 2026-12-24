@@ -39,12 +39,19 @@ const {
   lookupAvatar,
   forgetAvatar,
   clearLookupQueue,
+  cancelLookup,
 } = require("./avatarLookup.js");
 
+// Only a safety net: past this many, the longest unseen avatars are removed
+const MAX_ENTRIES = 100000;
 // A private avatar may be made public later; look again when it is seen after this
 const PRIVATE_RECHECK_MS = 30 * 60 * 1000;
 
-const entries = new Map(); // avatar id -> entry
+// avatar id -> entry, kept in the order last seen: the first one is the oldest.
+// The order does not depend on the system clock, which can move backward.
+const entries = new Map();
+// Numbers each sighting, so the list can be sorted without trusting the clock
+let sightings = 0;
 
 function snapshot(entry) {
   return { ...entry };
@@ -60,13 +67,22 @@ function emit(message) {
   }
 }
 
+function trimEntries() {
+  while (entries.size > MAX_ENTRIES) {
+    const oldestId = entries.keys().next().value;
+    entries.delete(oldestId);
+    cancelLookup(oldestId); // do not spend a queue slot on it
+    emit({ type: "remove", id: oldestId });
+  }
+}
+
 function startLookup(entry) {
   entry.lookup = "loading";
   entry.name = null;
   entry.error = null;
   const id = entry.id;
   lookupAvatar(id).then((result) => {
-    // The entry may have been cleared while we waited
+    // The entry may have been cleared or removed while we waited
     if (entries.get(id) !== entry) return;
     entry.lookup = result.status;
     entry.name = result.status === "found" ? result.name : null;
@@ -106,16 +122,22 @@ function noteAvatarId(id, now = Date.now()) {
         error: null,
         firstSeen: now,
         lastSeen: now,
+        seq: ++sightings,
         count: 0,
       };
       entries.set(id, entry);
+      trimEntries();
       entry.count += 1;
       emit({ type: "upsert", avatar: snapshot(entry) });
       startLookup(entry);
       return;
     }
     entry.lastSeen = now;
+    entry.seq = ++sightings;
     entry.count += 1;
+    // Move it to the end of the eviction order
+    entries.delete(id);
+    entries.set(id, entry);
     if (
       entry.lookup === "private" &&
       Date.now() - (entry.checkedAt || 0) >= PRIVATE_RECHECK_MS
@@ -148,7 +170,7 @@ function retryLookup(id) {
 /** All seen avatars, most recently seen first. */
 function getSeenAvatars() {
   return [...entries.values()]
-    .sort((a, b) => b.lastSeen - a.lastSeen)
+    .sort((a, b) => b.seq - a.seq)
     .map(snapshot);
 }
 
