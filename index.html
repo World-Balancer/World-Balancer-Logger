@@ -758,6 +758,14 @@ SOFTWARE.
                     .getElementById("discordIdInput")
                     .value.trim();
 
+                if (currentDiscordId && !/^\d{17,20}$/.test(currentDiscordId)) {
+                    const status = document.getElementById("saveStatus");
+                    status.className = "small text-danger";
+                    status.textContent =
+                        "Not saved: a Discord ID is 17 to 20 digits, not a username.";
+                    return;
+                }
+
                 const config = {
                     Directories: directoriesOptions,
                     Userid: {
@@ -1141,18 +1149,39 @@ SOFTWARE.
                 avatarShowLimit += AVATAR_PAGE_SIZE;
                 renderAvatars();
             });
-            document
-                .getElementById("avatarClear")
-                .addEventListener("click", async () => {
-                    seenAvatars.clear();
-                    avatarShowLimit = AVATAR_PAGE_SIZE;
-                    renderAvatars();
-                    try {
-                        await window.api.clearSeenAvatars();
-                    } catch (error) {
-                        console.error("Failed to clear the list:", error);
-                    }
-                });
+            // First click arms the button, a second one within 3 s clears
+            const avatarClearEl = document.getElementById("avatarClear");
+            let clearArmedTimer = null;
+            function disarmClear() {
+                clearTimeout(clearArmedTimer);
+                clearArmedTimer = null;
+                avatarClearEl.textContent = "Clear list";
+                avatarClearEl.classList.replace(
+                    "btn-danger",
+                    "btn-outline-danger",
+                );
+            }
+            avatarClearEl.addEventListener("click", async (e) => {
+                if (e.detail > 1) return; // a double-click is not a yes
+                if (!clearArmedTimer) {
+                    avatarClearEl.textContent = "Click again to clear";
+                    avatarClearEl.classList.replace(
+                        "btn-outline-danger",
+                        "btn-danger",
+                    );
+                    clearArmedTimer = setTimeout(disarmClear, 3000);
+                    return;
+                }
+                disarmClear();
+                seenAvatars.clear();
+                avatarShowLimit = AVATAR_PAGE_SIZE;
+                renderAvatars();
+                try {
+                    await window.api.clearSeenAvatars();
+                } catch (error) {
+                    console.error("Failed to clear the list:", error);
+                }
+            });
 
             async function initAvatarList() {
                 // Updates are applied by avatar id, so one that arrives while the
