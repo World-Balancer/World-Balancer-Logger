@@ -1,6 +1,6 @@
 {
   "name": "world-balancer-avatar-logger",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Logger",
   "main": "index.js",
   "bin": "index.js",

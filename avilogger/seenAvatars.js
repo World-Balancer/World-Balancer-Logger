@@ -41,7 +41,6 @@ const {
   clearLookupQueue,
 } = require("./avatarLookup.js");
 
-const MAX_ENTRIES = 900;
 // A private avatar may be made public later; look again when it is seen after this
 const PRIVATE_RECHECK_MS = 30 * 60 * 1000;
 
@@ -61,28 +60,13 @@ function emit(message) {
   }
 }
 
-function trimEntries() {
-  while (entries.size > MAX_ENTRIES) {
-    let oldestId = null;
-    let oldestSeen = Infinity;
-    for (const [id, e] of entries) {
-      if (e.lastSeen < oldestSeen) {
-        oldestSeen = e.lastSeen;
-        oldestId = id;
-      }
-    }
-    entries.delete(oldestId);
-    emit({ type: "remove", id: oldestId });
-  }
-}
-
 function startLookup(entry) {
   entry.lookup = "loading";
   entry.name = null;
   entry.error = null;
   const id = entry.id;
   lookupAvatar(id).then((result) => {
-    // The entry may have been cleared or removed while we waited
+    // The entry may have been cleared while we waited
     if (entries.get(id) !== entry) return;
     entry.lookup = result.status;
     entry.name = result.status === "found" ? result.name : null;
@@ -125,7 +109,6 @@ function noteAvatarId(id, now = Date.now()) {
         count: 0,
       };
       entries.set(id, entry);
-      trimEntries();
       entry.count += 1;
       emit({ type: "upsert", avatar: snapshot(entry) });
       startLookup(entry);

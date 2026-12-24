@@ -32,6 +32,9 @@ contextBridge.exposeInMainWorld("api", {
     electron: process.versions.electron,
   },
 
+  // App version from package.json (shown in Settings and the footer)
+  getAppVersion: () => ipcRenderer.invoke("get-app-version"),
+
   // Configuration Management
   loadConfig: () => ipcRenderer.invoke("load-config"),
   saveConfig: (config) => ipcRenderer.invoke("save-config", config),

@@ -406,6 +406,14 @@ SOFTWARE.
                         </div>
 
                         <div class="card bg-dark text-white">
+                            <div class="card-header">About</div>
+                            <div class="card-body">
+                                Version:
+                                <span class="app-version">Loading...</span>
+                            </div>
+                        </div>
+
+                        <div class="card bg-dark text-white">
                             <div class="card-header">Save Options</div>
                             <div class="card-body">
                                 <form id="debugSettingsForm">
@@ -471,6 +479,16 @@ SOFTWARE.
                             id="avatarEmpty"
                             class="text-secondary text-center my-3"
                         ></p>
+                        <div class="text-center mt-2">
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-info"
+                                id="avatarShowMore"
+                                hidden
+                            >
+                                Show more
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -543,7 +561,10 @@ SOFTWARE.
         </div>
 
         <footer class="text-center mt-5">
-            <h2>Copyright © 2026 World Balancer</h2>
+            <h2>
+                Copyright © <span id="copyrightYears">2026</span> World Balancer
+            </h2>
+            <div>Version <span class="app-version">Loading...</span></div>
         </footer>
 
         <script
@@ -700,7 +721,31 @@ SOFTWARE.
                 }
             }
 
+            function showCopyrightYears() {
+                const startYear = 2026;
+                const currentYear = new Date().getFullYear();
+                document.getElementById("copyrightYears").textContent =
+                    currentYear > startYear
+                        ? `${startYear}-${currentYear}`
+                        : String(startYear);
+            }
+
+            // The version comes from package.json, through the main process
+            async function loadVersion() {
+                let version = "unknown";
+                try {
+                    version = await window.api.getAppVersion();
+                } catch (error) {
+                    console.error("Failed to get the app version:", error);
+                }
+                document.querySelectorAll(".app-version").forEach((el) => {
+                    el.textContent = version;
+                });
+            }
+
             function init() {
+                showCopyrightYears();
+                loadVersion();
                 loadConfig();
             }
 
@@ -825,7 +870,12 @@ SOFTWARE.
             const avatarFilterEl = document.getElementById("avatarFilter");
             const avatarCountEl = document.getElementById("avatarCount");
             const avatarEmptyEl = document.getElementById("avatarEmpty");
+            const avatarShowMoreEl = document.getElementById("avatarShowMore");
             let avatarRenderTimer = null;
+
+            // How many rows are drawn at first, and added by "Show more"
+            const AVATAR_PAGE_SIZE = 100;
+            let avatarShowLimit = AVATAR_PAGE_SIZE;
 
             // Bursts of updates (joining a busy instance) become one redraw
             function scheduleAvatarRender() {
@@ -908,9 +958,11 @@ SOFTWARE.
                                 (v) => v && v.toLowerCase().includes(filter),
                             ),
                     );
+                // The filter searches everything; only this many rows are drawn
+                const shown = list.slice(0, avatarShowLimit);
 
                 avatarRowsEl.replaceChildren();
-                for (const a of list) {
+                for (const a of shown) {
                     const tr = document.createElement("tr");
 
                     let nameText;
@@ -1001,19 +1053,33 @@ SOFTWARE.
                 }
 
                 avatarCountEl.textContent = seenAvatars.size
-                    ? `${list.length} of ${seenAvatars.size}`
+                    ? `${shown.length} of ${list.length}` +
+                      (filter ? ` matches (${seenAvatars.size} total)` : "")
                     : "";
+
+                const remaining = list.length - shown.length;
+                avatarShowMoreEl.hidden = remaining === 0;
+                avatarShowMoreEl.textContent = `Show more (${remaining} left)`;
+
                 avatarEmptyEl.hidden = list.length > 0;
                 avatarEmptyEl.textContent = seenAvatars.size
                     ? "No avatars match the filter."
                     : "No avatars seen yet. They appear here while VRChat is running.";
             }
 
-            avatarFilterEl.addEventListener("input", renderAvatars);
+            avatarFilterEl.addEventListener("input", () => {
+                avatarShowLimit = AVATAR_PAGE_SIZE; // a new search starts at the top
+                renderAvatars();
+            });
+            avatarShowMoreEl.addEventListener("click", () => {
+                avatarShowLimit += AVATAR_PAGE_SIZE;
+                renderAvatars();
+            });
             document
                 .getElementById("avatarClear")
                 .addEventListener("click", async () => {
                     seenAvatars.clear();
+                    avatarShowLimit = AVATAR_PAGE_SIZE;
                     renderAvatars();
                     try {
                         await window.api.clearSeenAvatars();
