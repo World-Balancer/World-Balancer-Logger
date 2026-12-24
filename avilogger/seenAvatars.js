@@ -49,6 +49,8 @@ const PRIVATE_RECHECK_MS = 30 * 60 * 1000;
 // avatar id -> entry, kept in the order last seen: the first one is the oldest.
 // The order does not depend on the system clock, which can move backward.
 const entries = new Map();
+// Numbers each sighting, so the list can be sorted without trusting the clock
+let sightings = 0;
 
 function snapshot(entry) {
   return { ...entry };
@@ -118,6 +120,7 @@ function noteAvatarId(id, now = Date.now()) {
         error: null,
         firstSeen: now,
         lastSeen: now,
+        seq: ++sightings,
         count: 0,
       };
       entries.set(id, entry);
@@ -128,6 +131,7 @@ function noteAvatarId(id, now = Date.now()) {
       return;
     }
     entry.lastSeen = now;
+    entry.seq = ++sightings;
     entry.count += 1;
     // Move it to the end of the eviction order
     entries.delete(id);
@@ -163,9 +167,7 @@ function retryLookup(id) {
 
 /** All seen avatars, most recently seen first. */
 function getSeenAvatars() {
-  return [...entries.values()]
-    .sort((a, b) => b.lastSeen - a.lastSeen)
-    .map(snapshot);
+  return [...entries.values()].sort((a, b) => b.seq - a.seq).map(snapshot);
 }
 
 function clearSeenAvatars() {

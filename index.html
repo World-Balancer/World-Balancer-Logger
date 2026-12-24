@@ -1026,7 +1026,7 @@ SOFTWARE.
             function renderAvatars() {
                 const filter = avatarFilterEl.value.trim().toLowerCase();
                 const list = [...seenAvatars.values()]
-                    .sort((a, b) => b.lastSeen - a.lastSeen)
+                    .sort((a, b) => b.seq - a.seq)
                     .filter(
                         (a) =>
                             !filter ||
@@ -1194,17 +1194,18 @@ SOFTWARE.
                 // full list is still loading is never lost or doubled.
                 // The snapshot from getSeenAvatars() can be older than events that
                 // arrive while it is in transit: those events win over it.
-                const liveIds = new Set(); // ids touched by a live event
+                // Only needed until the snapshot has been applied, then dropped
+                let liveIds = new Set(); // ids touched by a live event
                 let liveCleared = false; // the list was cleared meanwhile
                 window.api.onSeenAvatarsUpdate((msg) => {
                     if (msg.type === "clear") {
                         liveCleared = true;
                         seenAvatars.clear();
                     } else if (msg.type === "remove") {
-                        liveIds.add(msg.id);
+                        liveIds?.add(msg.id);
                         seenAvatars.delete(msg.id);
                     } else if (msg.type === "upsert" && msg.avatar) {
-                        liveIds.add(msg.avatar.id);
+                        liveIds?.add(msg.avatar.id);
                         seenAvatars.set(msg.avatar.id, msg.avatar);
                     }
                     scheduleAvatarRender();
@@ -1220,6 +1221,7 @@ SOFTWARE.
                 } catch (error) {
                     console.error("Failed to load seen avatars:", error);
                 }
+                liveIds = null; // otherwise it would keep every ID ever seen
                 renderAvatars();
             }
 
